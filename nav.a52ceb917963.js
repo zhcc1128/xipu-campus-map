@@ -111,7 +111,7 @@ window.XIPU_DATA={"version":"navigation-v1","bounds":[442.602,-15.125,2059.978,1
   function syncPins() { setPin('start',state.end?byId.get(state.start):null); setPin('end',byId.get(state.end));layoutLabels(labelScale||.5,true); }
   function syncButton() { $('#plan-button').disabled=!(state.start&&state.end); }
   function clearRoute(clearDestination=true) {
-    state.route=null; $('#route-result').hidden=true;
+    state.route=null; window.dispatchEvent(new CustomEvent('xipu:route',{detail:null})); $('#route-result').hidden=true;
     for(const id of ['route-outline','route-line','route-access'])$('#'+id).setAttribute('d','');
     if(clearDestination){state.end=null;$('#end-input').value='';}
     document.body.classList.remove('route-active'); $('#route-details').open=false; syncPins(); syncButton();
@@ -158,6 +158,7 @@ window.XIPU_DATA={"version":"navigation-v1","bounds":[442.602,-15.125,2059.978,1
     closeSuggestions();closePlace();
     if(!state.start||!state.end){toast('请先选择起点和目的地。');return;}
     const route=findRoute(state.start,state.end);state.route=route;
+    window.dispatchEvent(new CustomEvent('xipu:route',{detail:route}));
     const from=byId.get(state.start),to=byId.get(state.end);syncPins();
     $('#route-result').hidden=false;$('#route-details').open=false;
     $('#route-time').classList.toggle('error-title',!route);
@@ -275,5 +276,10 @@ window.XIPU_DATA={"version":"navigation-v1","bounds":[442.602,-15.125,2059.978,1
   let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>state.route?fitRoute():fitHome(),100);});
   document.body.classList.add('app-ready');$('#ready-state').textContent='';syncButton();
   requestAnimationFrame(()=>requestAnimationFrame(fitHome));
-  window.XipuNav={data,state,findRoute,searchPlaces,selectPlace,planRoute,showPlace,clearRoute,fitAll,fitHome,fitRoute,graph};
+  function focusWalkSegment(segments) {
+    const coords=segments.flatMap(e=>[data.nodes[e.a],data.nodes[e.b]]);
+    if(!coords.length)return;
+    fitBounds([Math.min(...coords.map(p=>p[0])),Math.min(...coords.map(p=>p[1])),Math.max(...coords.map(p=>p[0])),Math.max(...coords.map(p=>p[1]))],innerWidth<=760?55:100);
+  }
+  window.XipuNav={focusWalkSegment,data,state,findRoute,searchPlaces,selectPlace,planRoute,showPlace,clearRoute,fitAll,fitHome,fitRoute,graph};
 })();
