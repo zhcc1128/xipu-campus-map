@@ -19,7 +19,7 @@
     if(point&&Date.now()-lastFix<20000)nav.focusPosition(point.x,point.y);
   }
   function progress() {
-    if(!point||!following||!nav.state.route||Date.now()-lastFix>20000)return;
+    if(previewing||!point||!following||!nav.state.route||Date.now()-lastFix>20000)return;
     const route=nav.state.route, match=math.match(point,route,nav.data);
     if(point.accuracy>60){status(`定位误差约 ${Math.round(point.accuracy)} 米，暂不更新行程；请到开阔处等待。`);arrivalFixes=0;return;}
     if(!match){status('当前路线无需步行，或缺少可匹配路段。');return;}
@@ -33,6 +33,8 @@
     status(arrivalFixes>=2?'已接近目的地，请确认实际入口。':`随行中 · 剩余约 ${Math.round(remaining)} 米 / ${Math.ceil(remaining/75)} 分钟 · 定位误差约 ${Math.round(point.accuracy)} 米`);
     window.dispatchEvent(new CustomEvent('xipu:progress',{detail:{progress:match.progress}}));
   }
+  let previewing=false;
+  window.addEventListener('xipu:preview',event=>{previewing=event.detail.active;if(previewing)cancelAnimationFrame(followFrame);});
   let originSelected=false;
   function success(position) {
     const c=position.coords;
@@ -51,7 +53,7 @@
     marker.removeAttribute('hidden');marker.setAttribute('transform',`translate(${p.x} ${p.y})`);
     $('#gps-accuracy').setAttribute('r',Math.max(12,c.accuracy/nav.data.metersPerUnit));
     
-    if(following){progress();if(c.accuracy<=60){cancelAnimationFrame(followFrame);followFrame=requestAnimationFrame(()=>{followFrame=requestAnimationFrame(center);});}}
+    if(following){progress();if(!previewing&&c.accuracy<=60){cancelAnimationFrame(followFrame);followFrame=requestAnimationFrame(()=>{followFrame=requestAnimationFrame(center);});}}
     else status(`已定位 · 误差约 ${Math.round(c.accuracy)} 米`);
   }
   function stop(message='已停止定位，可继续手动查看地图。') {

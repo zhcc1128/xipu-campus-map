@@ -19,7 +19,7 @@ function harness(){
  const nav={data,state:{route:null},focusPosition(){},useCurrentOrigin(){return {ok:true,distance:10};}};
  const window={XipuNav:nav,XipuLiveMath:math,isSecureContext:true,addEventListener:(k,f)=>listeners[k]=f,dispatchEvent(){}};
  const navigator={geolocation:{watchPosition(a,b){ok=a;fail=b;watchCalls++;return 42;},clearWatch(id){assert.equal(id,42);cleared++;}}};
- vm.runInNewContext(fs.readFileSync('live-location.07b7f1144c03.js','utf8'),{window,document,navigator,Date,Math,Number,requestAnimationFrame:()=>1,cancelAnimationFrame(){},setInterval:()=>1,clearInterval(){},setTimeout:()=>1,clearTimeout(){},CustomEvent:class{}});
+ vm.runInNewContext(fs.readFileSync('live-location.6d1c85701f28.js','utf8'),{window,document,navigator,Date,Math,Number,requestAnimationFrame:()=>1,cancelAnimationFrame(){},setInterval:()=>1,clearInterval(){},setTimeout:()=>1,clearTimeout(){},CustomEvent:class{}});
  const inverse=(x,y)=>{const dx=x-m.ox,dy=y-m.oy,den=m.a*m.a+m.b*m.b;const u=(m.a*dx+m.b*dy)/den,v=(-m.b*dx+m.a*dy)/den;return {longitude:m.lon0+u/m.rx,latitude:m.lat0-v/m.ry,accuracy:10};};
  return {get,document,listeners,nav,click(){get('#locate').events.click({stopImmediatePropagation(){}});},fix(x,y,accuracy=10,age=0){ok({coords:{...inverse(x,y),accuracy},timestamp:Date.now()-age});},deny(){fail({code:1});},counts(){return {watchCalls,cleared};}};
 }
