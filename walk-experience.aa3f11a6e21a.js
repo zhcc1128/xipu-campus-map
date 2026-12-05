@@ -67,10 +67,14 @@
       if(needed>0&&remaining>=needed&&(total>=route.length*(bucket+1)/count||remaining===needed))bucket++;
     });
     for(const stage of stages)stage.nearby=surroundings(stage.edges);
-    host.innerHTML=`<div class="walk-heading"><h3>沿途看看</h3><button type="button" id="walk-overview">全程视图</button></div><p class="walk-muted">点选行程，查看这一段的地点与环境线索。</p><div class="walk-timeline">${stages.map((s,i)=>`<button type="button" data-walk-stage="${i}" aria-pressed="false"><i></i><b>${s.title}</b><small>${minute(s.start)}–${minute(s.end)} 分钟</small></button>`).join('')}</div><div id="walk-tags" class="walk-tags"></div><p id="walk-stage-note" role="status"></p><div id="walk-nearby"></div><p class="walk-method">沿途地点按距路段约80米内的地图位置筛选，并不代表入口可达或需要绕行。橙色虚线表示所选路段；时间为行程预览，未启用实时跟随。</p>`;
+    host.innerHTML=`<div class="walk-heading"><h3>沿途看看</h3><button type="button" id="walk-overview">全程视图</button></div><p class="walk-muted">点选行程，查看这一段的地点与环境线索。</p><div class="walk-timeline">${stages.map((s,i)=>`<button type="button" data-walk-stage="${i}" aria-pressed="false"><i></i><b>${s.title}</b><small>${minute(s.start)}–${minute(s.end)} 分钟</small></button>`).join('')}</div><div id="walk-tags" class="walk-tags"></div><p id="walk-stage-note" role="status"></p><div id="walk-nearby"></div><p class="walk-method">沿途地点按距路段约80米内的地图位置筛选，并不代表入口可达或需要绕行。橙色虚线表示所选路段；默认展示行程预览，开启定位随行后可随位置切换。</p>`;
     host.hidden=false;choose(0,false);
   }
   window.addEventListener('xipu:route',e=>render(e.detail));
+  window.addEventListener('xipu:progress',e=>{
+    const index=stages.findIndex(s=>e.detail.progress<=s.end);
+    if(index>=0&&index!==active)choose(index,false);
+  });
   $('#walk-experience').addEventListener('click',e=>{
     const stage=e.target.closest('[data-walk-stage]'), place=e.target.closest('[data-walk-place]');
     if(stage)choose(Number(stage.dataset.walkStage));

@@ -59,7 +59,7 @@ window.XIPU_DATA={"version":"navigation-v1","bounds":[442.602,-15.125,2059.978,1
   function layoutLabels(scale,force=false) {
     if(!force&&Math.abs(scale-labelScale)<.001)return;labelScale=scale;
     const occupied=[],priority=['library','gate','westgate','gym','f1','f4','eastgate'];
-    const candidates=places.map(place=>({place,element:map.querySelector(`[data-poi="${place.id}"]`)}));
+    const candidates=places.map(place=>({place,element:map.querySelector(`[data-poi="${place.id}"]`)})).filter(item=>item.element);
     for(const item of candidates)item.element.querySelector('.place-label').style.display='';
     candidates.sort((a,b)=>{
       const rank=p=>p.id===state.selected?-1:priority.includes(p.id)?priority.indexOf(p.id):p.type==='gate'?10:p.type==='food'?20:30;
@@ -281,5 +281,13 @@ window.XIPU_DATA={"version":"navigation-v1","bounds":[442.602,-15.125,2059.978,1
     if(!coords.length)return;
     fitBounds([Math.min(...coords.map(p=>p[0])),Math.min(...coords.map(p=>p[1])),Math.max(...coords.map(p=>p[0])),Math.max(...coords.map(p=>p[1]))],innerWidth<=760?55:100);
   }
-  window.XipuNav={focusWalkSegment,data,state,findRoute,searchPlaces,selectPlace,planRoute,showPlace,clearRoute,fitAll,fitHome,fitRoute,graph};
+  function focusPosition(x,y) { fitBounds([x-150,y-150,x+150,y+150],20); }
+  function useCurrentOrigin(x,y) {
+    const candidates=data.nodes.map((p,node)=>({p,node,distance:Math.hypot(p[0]-x,p[1]-y)*data.metersPerUnit})).filter(c=>graph[c.node].some(e=>e.road>=0)).sort((a,b)=>a.distance-b.distance);
+    const nearest=candidates[0];if(!nearest||nearest.distance>80)return {ok:false};
+    const place={id:'current-location',name:'当前位置附近道路',short:'当前位置',type:'gate',x:nearest.p[0],y:nearest.p[1],node:nearest.node,navigable:true,confidence:'reference',zone:'定位推定接入，请确认实际通行',aliases:[]};
+    const old=places.findIndex(p=>p.id===place.id);if(old<0)places.push(place);else places[old]=place;
+    byId.set(place.id,place);selectPlace('start',place.id);return {ok:true,distance:nearest.distance};
+  }
+  window.XipuNav={focusPosition,useCurrentOrigin,focusWalkSegment,data,state,findRoute,searchPlaces,selectPlace,planRoute,showPlace,clearRoute,fitAll,fitHome,fitRoute,graph};
 })();

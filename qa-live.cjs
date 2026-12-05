@@ -1,0 +1,51 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const math=require('./live-math.f79fd7861e3e.js');
+const data=JSON.parse(fs.readFileSync('nav.ee1ed557de6d.js','utf8').split('\n')[0].replace(/^window.XIPU_DATA=/,'').replace(/;\r?$/,''));
+const m=data.projection;
+const center=math.project(m.lon0,m.lat0,data);
+assert.equal(center.x,m.ox);assert.equal(center.y,m.oy);
+const testData={nodes:[[0,0],[100,0],[100,100]],metersPerUnit:1};
+const route={segments:[{a:0,b:1,length:100},{a:1,b:2,length:100}],length:200};
+assert.equal(math.match({x:50,y:0},route,testData).progress,50);
+assert.equal(math.match({x:100,y:50},route,testData).progress,150);
+assert.equal(math.match({x:120,y:50},route,testData).distance,20);
+assert.equal(math.match({x:100,y:100},route,testData).progress,200);
+class El {constructor(){this.events={};this.attrs={};this.disabled=false;this.textContent='';}setAttribute(k,v){this.attrs[k]=v;}removeAttribute(k){delete this.attrs[k];}append(e){e.parentNode=this;}before(){}addEventListener(k,f){this.events[k]=f;} }
+function harness(){
+ const els=new Map(),get=s=>{if(!els.has(s))els.set(s,new El());return els.get(s);};
+ let ok,fail,cleared=0,watchCalls=0;
+ const listeners={};
+ const document={hidden:false,querySelector:get,createElement:()=>new El(),createElementNS:()=>new El(),addEventListener:(k,f)=>listeners[k]=f};
+ const nav={data,state:{route:null},focusPosition(){},useCurrentOrigin(){return {ok:true,distance:10};}};
+ const window={XipuNav:nav,XipuLiveMath:math,isSecureContext:true,addEventListener:(k,f)=>listeners[k]=f,dispatchEvent(){}};
+ const navigator={geolocation:{watchPosition(a,b){ok=a;fail=b;watchCalls++;return 42;},clearWatch(id){assert.equal(id,42);cleared++;}}};
+ vm.runInNewContext(fs.readFileSync('live-location.8e2f424efc40.js','utf8'),{window,document,navigator,Date,Math,Number,requestAnimationFrame:()=>1,cancelAnimationFrame(){},setInterval:()=>1,clearInterval(){},CustomEvent:class{}});
+ const inverse=(x,y)=>{const dx=x-m.ox,dy=y-m.oy,den=m.a*m.a+m.b*m.b;const u=(m.a*dx+m.b*dy)/den,v=(-m.b*dx+m.a*dy)/den;return {longitude:m.lon0+u/m.rx,latitude:m.lat0-v/m.ry,accuracy:10};};
+ return {get,document,listeners,nav,click(){get('#live-toggle').events.click();},fix(x,y,accuracy=10,age=0){ok({coords:{...inverse(x,y),accuracy},timestamp:Date.now()-age});},deny(){fail({code:1});},counts(){return {watchCalls,cleared};}};
+}
+let h=harness();assert.equal(h.counts().watchCalls,0);h.click();assert.equal(h.counts().watchCalls,1);h.fix(center.x,center.y);assert.equal(h.get('#live-origin').disabled,false);h.click();assert.equal(h.counts().cleared,1);assert.equal(h.get('#live-origin').disabled,true);
+h=harness();h.click();h.deny();assert.equal(h.counts().cleared,1);assert(h.get('#live-status').textContent.includes('拒绝'));
+h=harness();h.click();h.fix(center.x,center.y,120);assert.equal(h.get('#live-origin').disabled,true);
+h=harness();h.click();h.fix(-10000,-10000);assert.equal(h.get('#live-origin').disabled,true);assert(h.get('#live-status').textContent.includes('范围外'));
+h=harness();h.click();h.document.hidden=true;h.listeners.visibilitychange();assert.equal(h.counts().cleared,1);h.document.hidden=false;h.listeners.visibilitychange();assert.equal(h.counts().watchCalls,2);
+h=harness();h.click();h.fix(center.x,center.y,10,30000);assert.equal(h.get('#live-origin').disabled,true);assert(h.get('#live-status').textContent.includes('过期'));
+console.log('Passed: projection, route matching and remaining-distance basis; permission denial, stopping, low accuracy, off-campus, background pause/resume, stale fixes.');
+const h2=harness(), scale=data.metersPerUnit;
+h2.nav.data={...data,nodes:[[m.ox,m.oy],[m.ox+100,m.oy],[m.ox+100,m.oy+100]],places:[{id:'dest',x:m.ox+100,y:m.oy+100}]};
+h2.nav.state={end:'dest',route:{length:200*scale,segments:[{a:0,b:1,length:100*scale},{a:1,b:2,length:100*scale}]}};
+h2.click();h2.fix(m.ox+50,m.oy);assert(h2.get('#live-status').textContent.includes('剩余约 '+Math.round(150*scale)));
+h2.fix(m.ox+100,m.oy+100);h2.fix(m.ox+100,m.oy+100);assert(h2.get('#live-status').textContent.includes('接近目的地'));
+h2.fix(m.ox+100,m.oy+100,100);assert(h2.get('#live-status').textContent.includes('暂不更新'));
+h2.fix(m.ox-100,m.oy-100,10);assert(h2.get('#live-status').textContent.includes('距所选路线'));
+console.log('Passed: live remaining distance, two-fix arrival, low-accuracy progress pause and off-route warning.');
+const html=fs.readFileSync('index.html','utf8');
+const navFile=html.match(/src="\.\/(nav\.[^"]+\.js)"/)[1];
+const navSource=fs.readFileSync(navFile,'utf8');
+const originFn=navSource.slice(navSource.indexOf('function useCurrentOrigin'),navSource.indexOf('window.XipuNav='));
+const graph=data.nodes.map(()=>[]);for(const [a,b,length,road] of data.edges){graph[a].push({to:b,length,road});graph[b].push({to:a,length,road});}
+const places=data.places.slice(),byId=new Map(places.map(p=>[p.id,p]));let chosen;
+const ctx={data,graph,places,byId,Math,selectPlace:(field,id)=>{chosen=id;}};vm.createContext(ctx);vm.runInContext(originFn,ctx);
+const road=data.edges.find(e=>e[3]>=0),n=data.nodes[road[0]];
+assert(ctx.useCurrentOrigin(n[0],n[1]).ok);assert.equal(chosen,'current-location');assert.equal(byId.get(chosen).node,road[0]);
+assert.equal(ctx.useCurrentOrigin(-10000,-10000).ok,false);
+console.log('Passed: current location snaps to a road node; remote positions are rejected.');
