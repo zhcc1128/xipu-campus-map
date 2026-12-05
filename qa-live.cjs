@@ -10,30 +10,29 @@ assert.equal(math.match({x:50,y:0},route,testData).progress,50);
 assert.equal(math.match({x:100,y:50},route,testData).progress,150);
 assert.equal(math.match({x:120,y:50},route,testData).distance,20);
 assert.equal(math.match({x:100,y:100},route,testData).progress,200);
-class El {constructor(){this.events={};this.attrs={};this.disabled=false;this.textContent='';}setAttribute(k,v){this.attrs[k]=v;}removeAttribute(k){delete this.attrs[k];}append(e){e.parentNode=this;}before(){}addEventListener(k,f){this.events[k]=f;} }
+class El {constructor(){this.events={};this.attrs={};this.disabled=false;this.textContent='';}setAttribute(k,v){this.attrs[k]=v;}removeAttribute(k){delete this.attrs[k];}append(e){e.parentNode=this;}before(){}after(){}addEventListener(k,f){this.events[k]=f;} }
 function harness(){
- const els=new Map(),get=s=>{if(!els.has(s))els.set(s,new El());return els.get(s);};
+ const created=[],els=new Map(),get=s=>{const found=created.find(e=>'#'+e.id===s);if(found)return found;if(!els.has(s))els.set(s,new El());return els.get(s);};
  let ok,fail,cleared=0,watchCalls=0;
  const listeners={};
- const document={hidden:false,querySelector:get,createElement:()=>new El(),createElementNS:()=>new El(),addEventListener:(k,f)=>listeners[k]=f};
+ const document={hidden:false,querySelector:get,createElement:()=>{const e=new El();created.push(e);return e;},createElementNS:()=>new El(),addEventListener:(k,f)=>listeners[k]=f};
  const nav={data,state:{route:null},focusPosition(){},useCurrentOrigin(){return {ok:true,distance:10};}};
  const window={XipuNav:nav,XipuLiveMath:math,isSecureContext:true,addEventListener:(k,f)=>listeners[k]=f,dispatchEvent(){}};
  const navigator={geolocation:{watchPosition(a,b){ok=a;fail=b;watchCalls++;return 42;},clearWatch(id){assert.equal(id,42);cleared++;}}};
- vm.runInNewContext(fs.readFileSync('live-location.8e2f424efc40.js','utf8'),{window,document,navigator,Date,Math,Number,requestAnimationFrame:()=>1,cancelAnimationFrame(){},setInterval:()=>1,clearInterval(){},CustomEvent:class{}});
+ vm.runInNewContext(fs.readFileSync('live-location.07b7f1144c03.js','utf8'),{window,document,navigator,Date,Math,Number,requestAnimationFrame:()=>1,cancelAnimationFrame(){},setInterval:()=>1,clearInterval(){},setTimeout:()=>1,clearTimeout(){},CustomEvent:class{}});
  const inverse=(x,y)=>{const dx=x-m.ox,dy=y-m.oy,den=m.a*m.a+m.b*m.b;const u=(m.a*dx+m.b*dy)/den,v=(-m.b*dx+m.a*dy)/den;return {longitude:m.lon0+u/m.rx,latitude:m.lat0-v/m.ry,accuracy:10};};
- return {get,document,listeners,nav,click(){get('#live-toggle').events.click();},fix(x,y,accuracy=10,age=0){ok({coords:{...inverse(x,y),accuracy},timestamp:Date.now()-age});},deny(){fail({code:1});},counts(){return {watchCalls,cleared};}};
+ return {get,document,listeners,nav,click(){get('#locate').events.click({stopImmediatePropagation(){}});},fix(x,y,accuracy=10,age=0){ok({coords:{...inverse(x,y),accuracy},timestamp:Date.now()-age});},deny(){fail({code:1});},counts(){return {watchCalls,cleared};}};
 }
-let h=harness();assert.equal(h.counts().watchCalls,0);h.click();assert.equal(h.counts().watchCalls,1);h.fix(center.x,center.y);assert.equal(h.get('#live-origin').disabled,false);h.click();assert.equal(h.counts().cleared,1);assert.equal(h.get('#live-origin').disabled,true);
-h=harness();h.click();h.deny();assert.equal(h.counts().cleared,1);assert(h.get('#live-status').textContent.includes('拒绝'));
-h=harness();h.click();h.fix(center.x,center.y,120);assert.equal(h.get('#live-origin').disabled,true);
-h=harness();h.click();h.fix(-10000,-10000);assert.equal(h.get('#live-origin').disabled,true);assert(h.get('#live-status').textContent.includes('范围外'));
-h=harness();h.click();h.document.hidden=true;h.listeners.visibilitychange();assert.equal(h.counts().cleared,1);h.document.hidden=false;h.listeners.visibilitychange();assert.equal(h.counts().watchCalls,2);
-h=harness();h.click();h.fix(center.x,center.y,10,30000);assert.equal(h.get('#live-origin').disabled,true);assert(h.get('#live-status').textContent.includes('过期'));
-console.log('Passed: projection, route matching and remaining-distance basis; permission denial, stopping, low accuracy, off-campus, background pause/resume, stale fixes.');
+let h=harness();assert.equal(h.counts().watchCalls,1);h.fix(center.x,center.y);assert(h.get('#live-status').textContent.includes('已定位'));
+h=harness();h.deny();assert.equal(h.counts().cleared,1);assert(h.get('#toast').textContent.includes('未获定位'));h.click();assert.equal(h.counts().watchCalls,2);
+h=harness();h.fix(-10000,-10000);assert(h.get('#live-status').textContent.includes('范围外'));
+h=harness();h.document.hidden=true;h.listeners.visibilitychange();assert.equal(h.counts().cleared,1);h.document.hidden=false;h.listeners.visibilitychange();assert.equal(h.counts().watchCalls,2);
+h=harness();h.fix(center.x,center.y,10,30000);assert(h.get('#live-status').textContent.includes('过期'));
+console.log('Passed: entry auto-requests location; denial, retry, off-campus, background resume and stale fixes.');
 const h2=harness(), scale=data.metersPerUnit;
 h2.nav.data={...data,nodes:[[m.ox,m.oy],[m.ox+100,m.oy],[m.ox+100,m.oy+100]],places:[{id:'dest',x:m.ox+100,y:m.oy+100}]};
 h2.nav.state={end:'dest',route:{length:200*scale,segments:[{a:0,b:1,length:100*scale},{a:1,b:2,length:100*scale}]}};
-h2.click();h2.fix(m.ox+50,m.oy);assert(h2.get('#live-status').textContent.includes('剩余约 '+Math.round(150*scale)));
+h2.fix(m.ox+50,m.oy);assert(h2.get('#live-status').textContent.includes('剩余约 '+Math.round(150*scale)));
 h2.fix(m.ox+100,m.oy+100);h2.fix(m.ox+100,m.oy+100);assert(h2.get('#live-status').textContent.includes('接近目的地'));
 h2.fix(m.ox+100,m.oy+100,100);assert(h2.get('#live-status').textContent.includes('暂不更新'));
 h2.fix(m.ox-100,m.oy-100,10);assert(h2.get('#live-status').textContent.includes('距所选路线'));
